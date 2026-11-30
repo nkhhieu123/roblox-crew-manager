@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseNumber, levenshtein } from "./parse";
 import { crossesWeeklyReset, lastWeeklyReset, parseCountdown, resetBetween, snapNextReset } from "./week";
-import { dayPeriodAt, evaluateMember, evaluateMemberDaily } from "./evaluate";
+import { dayPeriodAt, evaluateMember, evaluateMemberDaily, kmGain } from "./evaluate";
 import { currentRaceWeek, weekContribution } from "./race";
 import { DEFAULT_REQUIREMENT, DEFAULT_SETTINGS, type DataPoint, type RequirementConfig } from "./types";
 
@@ -456,5 +456,19 @@ describe("snapNextReset", () => {
   it("keeps the countdown when Settings disagree", () => {
     const raw = at("2026-11-30T02:00:00Z");
     expect(snapNextReset(raw, "Resets in 6d 18h", s)).toBe(raw);
+  });
+});
+
+describe("misread KM (small drop, same reset)", () => {
+  it("does not count the whole value when a number was misread one screenshot earlier", () => {
+    const r = "2026-11-30T08:00:00.000Z";
+    const pts = [
+      { snapshot_id: "a", captured_at: "2026-11-29T02:24:00Z", weekly_km: 1120838, donated: 0, donate_type: "cumulative" as const, next_reset_at: r },
+      { snapshot_id: "b", captured_at: "2026-11-29T16:19:00Z", weekly_km: 1120938, donated: 0, donate_type: "cumulative" as const, next_reset_at: r },
+      { snapshot_id: "c", captured_at: "2026-11-30T04:08:00Z", weekly_km: 1120838, donated: 0, donate_type: "cumulative" as const, next_reset_at: r },
+    ];
+    const g = kmGain(pts, { week_reset_weekday: 1, week_reset_hour: 15, timezone: "Asia/Ho_Chi_Minh" });
+    expect(g.value).toBe(100);
+    expect(g.flags).toContain("km_decreased");
   });
 });

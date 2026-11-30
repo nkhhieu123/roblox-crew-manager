@@ -57,8 +57,12 @@ export function weeklyGain(
       exact = false;
       flags.add(resetFlag);
     } else if (vb < va) {
-      // decrease without a known reset → treat as an unexpected reset, lower bound only
-      total += vb;
+      // decrease without a reset in between. When both screenshots point at the same upcoming reset, or the drop
+      // is small, it cannot be a reset: one of the two numbers was misread (e.g. 1,120,938 vs 1,120,838) → count 0
+      // for this step. Only a big drop with no known reset time is treated as an unexpected reset (lower bound).
+      const sameKnownReset =
+        !!a.next_reset_at && !!b.next_reset_at && Math.abs(Date.parse(a.next_reset_at) - Date.parse(b.next_reset_at)) < 6 * HOUR;
+      if (!sameKnownReset && vb < va * 0.5) total += vb;
       exact = false;
       flags.add(decreaseFlag);
     } else {
