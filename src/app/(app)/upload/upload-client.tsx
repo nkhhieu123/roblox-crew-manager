@@ -386,7 +386,13 @@ export function UploadClient({
       const fd = new FormData();
       for (const item of pending) fd.append("image", await prepareImage(item.file, budget));
       const res = await fetch("/api/ocr", { method: "POST", body: fd });
-      const data = (await res.json()) as OcrResponse;
+      const data = (await res.json().catch(() => {
+        throw new Error(
+          res.status === 504 || res.status === 408
+            ? "Quét quá lâu, máy chủ đã dừng. Gemini có thể đang quá tải — hãy thử lại sau ít phút."
+            : `Máy chủ trả lỗi HTTP ${res.status}`,
+        );
+      })) as OcrResponse;
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (!data.is_member_list) toast.warning("Ảnh có vẻ không phải danh sách Members — hãy kiểm tra kỹ.");
 

@@ -157,6 +157,17 @@ function isQuotaOrOverload(e: unknown): boolean {
   return /quota|rate.?limit|resource.?exhausted|429|high demand|overloaded|unavailable|503/.test(m);
 }
 
+/** Whole OCR request must finish well inside the 300s function limit. */
+const OCR_BUDGET_MS = 250_000;
+/** One model gets at most this long; a normal 5-screenshot read takes far less. */
+const PER_MODEL_MS = 100_000;
+
+function isTimeoutError(e: unknown): boolean {
+  const name = e instanceof Error ? e.name : "";
+  const m = (e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e)).toLowerCase();
+  return /timeout|abort/i.test(name) || /timed? ?out|aborted|timeout/.test(m);
+}
+
 /** Read all screenshots of one upload in a single model call (one request per upload, not per image). */
 export async function runOcr(images: OcrImage[]): Promise<OcrResult> {
   const content = [
@@ -172,22 +183,35 @@ export async function runOcr(images: OcrImage[]): Promise<OcrResult> {
     ? env.geminiModels.map((m) => ({ name: `google/${m}`, model: google(m) }))
     : [{ name: env.ocrModel, model: env.ocrModel }];
 
+  // A model that hangs must not eat the whole function time (300s): give each model at most PER_MODEL_MS, stop
+  // trying new models once the overall budget is spent, and always answer before the platform kills the request.
+  const started = Date.now();
   const errors: string[] = [];
+  let timedOut = 0;
   for (const c of candidates) {
+    const left = OCR_BUDGET_MS - (Date.now() - started);
+    if (left < 20_000) break;
     try {
       const { output } = await generateText({
         model: c.model,
         temperature: 0,
         maxRetries: 0, // retries burn the daily free quota; fall through to the next model instead
+        timeout: Math.min(PER_MODEL_MS, left),
         output: Output.object({ schema: ocrSchema }),
         messages: [{ role: "user", content }],
       });
       return normalizeOcr(output, c.name);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      errors.push(`${c.name}: ${msg.slice(0, 160)}`);
-      if (!isQuotaOrOverload(e)) break;
+      const isTimeout = isTimeoutError(e);
+      if (isTimeout) timedOut++;
+      errors.push(`${c.name}: ${isTimeout ? `quá ${Math.round(Math.min(PER_MODEL_MS, left) / 1000)}s không phản hồi` : msg.slice(0, 160)}`);
+      console.error("ocr model failed", c.name, isTimeout ? "timeout" : msg.slice(0, 300));
+      if (!isTimeout && !isQuotaOrOverload(e)) break;
     }
+  }
+  if (timedOut > 0 && timedOut === errors.length) {
+    throw new Error(`Gemini đang quá tải, không phản hồi kịp (${timedOut} model đã thử). Hãy thử lại sau ít phút, hoặc gửi ít ảnh hơn mỗi lần.`);
   }
   throw new Error(
     errors.every((x) => /quota|exceeded/i.test(x))
