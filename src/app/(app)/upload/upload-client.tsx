@@ -426,7 +426,12 @@ export function UploadClient({
             : { ...i, status: "done", imagePath: data.image_paths?.[k] ?? null, rowCount: data.rows.filter((r) => r.image_index === k).length };
         }),
       );
-      toast.success(`Đã đọc ${pending.length} ảnh (${data.model})`);
+      if (/lite/i.test(data.model)) {
+        toast.warning(
+          `Gemini đang quá tải nên đã dùng model dự phòng yếu (${data.model}) — dễ đọc sai tên/số. Nên xoá ảnh và quét lại sau vài phút, hoặc kiểm tra kỹ từng dòng trước khi lưu.`,
+          { duration: 15000 },
+        );
+      } else toast.success(`Đã đọc ${pending.length} ảnh (${data.model})`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setImages((prev) => prev.map((i) => (ids.has(i.id) ? { ...i, status: "error", error: msg } : i)));

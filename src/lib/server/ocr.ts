@@ -194,8 +194,12 @@ export async function runOcr(images: OcrImage[]): Promise<OcrResult> {
   let timedOut = 0;
   let overloaded = 0;
   let quota = 0;
-  let pending = candidates;
-  for (let round = 0; pending.length && round < 4; round++) {
+  // "-lite" models answer even under load but misread names/numbers far more often: keep them as a last resort,
+  // used only after the strong models were retried once (or all of them hung / ran out of quota).
+  let pending = candidates.filter((c) => !/lite/i.test(c.name));
+  let reserve = candidates.filter((c) => /lite/i.test(c.name));
+  if (!pending.length) [pending, reserve] = [reserve, []];
+  for (let round = 0; (pending.length || reserve.length) && round < 5; round++) {
     if (round > 0) {
       const pause = Math.min(4_000 * round, left() - 25_000);
       if (pause < 0) break;
@@ -234,6 +238,10 @@ export async function runOcr(images: OcrImage[]): Promise<OcrResult> {
     }
     if (errors.length) break;
     pending = retry;
+    if (reserve.length && (round >= 1 || !pending.length)) {
+      pending = [...pending, ...reserve];
+      reserve = [];
+    }
   }
   if (errors.length) throw new Error(errors.join(" | "));
   if (quota > 0 && timedOut === 0 && overloaded === 0) {
