@@ -181,6 +181,14 @@ export default async function WeeklyPage({
       fail: days.get(m.id)?.fail ?? 0,
     });
   }
+  // Who was in the crew when the week ended = who is on the last screenshot of the week (every screenshot set is the
+  // full member list). Someone missing from it left during the week — even if they re-joined later (left_at is then
+  // cleared, so it cannot be used for past weeks).
+  const finalAt = rows.reduce<string | null>(
+    (x, r) => (r.lastAt && (!x || r.lastAt > x) ? r.lastAt : x),
+    null,
+  );
+  for (const r of rows) r.left = r.lastAt !== finalAt;
   const byKm = (a: Row, b: Row) =>
     (b.km ?? -1) - (a.km ?? -1) || a.username.localeCompare(b.username);
   // members still in the crew when the week ended are ranked; those who left during the week are listed apart.
@@ -323,7 +331,8 @@ export default async function WeeklyPage({
       {leftRows.length > 0 && (
         <>
           <h2 className="mt-6 mb-2 text-sm font-semibold text-muted-foreground">
-            Đã rời crew trong tuần — KM tới lần chụp cuối cùng còn trong crew
+            Rời crew trong tuần (không có trong ảnh cuối tuần) — KM tới lần chụp
+            cuối cùng còn trong crew
           </h2>
           <WeekTable rows={leftRows} empty="" />
         </>
@@ -399,7 +408,7 @@ function WeekTable({
                   <div className="text-xs text-muted-foreground">
                     @{r.username}
                     {r.role ? ` · ${r.role}` : ""}
-                    {r.left ? " · đã rời crew" : ""}
+                    {r.left ? " · không có trong ảnh cuối tuần" : ""}
                   </div>
                 </td>
                 <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
