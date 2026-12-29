@@ -254,13 +254,6 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             </Link>
           </div>
         }
-        description={
-          latest
-            ? latest.period_kind === "daily" && latest.period_start
-              ? `${members.filter((m) => !m.left_at).length} thành viên trong crew · Trạng thái ngày ${fmtDateTime(latest.period_start)} → ${fmtDateTime(latest.period_end)}${latest.is_final ? " (đã chốt)" : " (đang diễn ra — cột tăng = tiến độ trong ngày)"} · ${latest.requirement_name}`
-              : `${members.length} thành viên · Trạng thái theo lần đánh giá ${fmtDateTime(latest.to_captured_at)} (${latest.requirement_name})`
-            : `${members.length} thành viên · ${isCurrent ? "Chưa có lần đánh giá nào" : "Tuần này không có lần đánh giá nào"}`
-        }
       />
       <MembersTable
         rows={rows}
