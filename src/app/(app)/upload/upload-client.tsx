@@ -565,6 +565,14 @@ export function UploadClient({
       });
     }
     if (duplicateKeys.size) return void toast.error("Có Username bị trùng — hãy gộp hoặc xóa dòng trùng.");
+    // more rows than the in-game "Members X / Y" counter = a person was read twice under two spellings (usually the
+    // half-hidden row at the top/bottom edge of a screenshot) — saving it would create a fake member
+    if (memberTotal !== null && entries.length > memberTotal) {
+      return void toast.error(
+        `Game ghi "Members ${memberTotal}" nhưng đang có ${entries.length} dòng — có người bị đọc 2 lần với 2 cách viết khác nhau (thường là dòng bị cắt ở mép ảnh, đánh dấu "cần kiểm tra"). Hãy xóa dòng thừa rồi lưu lại.`,
+        { duration: 12000 },
+      );
+    }
     const captured = new Date(capturedAt);
     if (Number.isNaN(captured.getTime())) return void toast.error("Thời điểm snapshot không hợp lệ");
     if (countdownText.trim() && countdownSecs === null) return void toast.error("Đồng hồ reset không đúng định dạng (VD: 2d 05:12:33)");
