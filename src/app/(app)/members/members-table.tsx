@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { ArrowDownUp, NotebookPen, ShieldOff } from "lucide-react";
+import { WatchButton } from "./watch-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/native-select";
@@ -23,6 +24,8 @@ export interface MemberListRow {
   last_snapshot_at: string | null;
   /** set when the member left / was kicked from the crew */
   left_at: string | null;
+  /** followed by a manager: listed first */
+  watched: boolean;
   status: Status | null;
   km_gain: number | null;
   km_exact: boolean | null;
@@ -60,7 +63,7 @@ interface DayView {
 const DAY_FILTERS = new Set<string>(["PASS", "FAIL", "WARNING"]);
 
 type SortKey = "username" | "km" | "donate" | "violations" | "last" | "level" | "cur_km" | "cur_donated";
-const FILTERS = ["ALL", "PASS", "FAIL", "WARNING", "PENDING", "EXEMPT", "NO_DATA", "LEFT"] as const;
+const FILTERS = ["ALL", "WATCHED", "PASS", "FAIL", "WARNING", "PENDING", "EXEMPT", "NO_DATA", "LEFT"] as const;
 
 function Th({
   k,
@@ -103,7 +106,7 @@ export function MembersTable({
 
   const counts = useMemo(() => {
     const active = rows.filter((r) => !r.left_at);
-    const c: Record<string, number> = { ALL: active.length, NO_DATA: 0, LEFT: rows.length - active.length };
+    const c: Record<string, number> = { ALL: active.length, WATCHED: active.filter((r) => r.watched).length, NO_DATA: 0, LEFT: rows.length - active.length };
     for (const r of active) {
       if (r.status && !DAY_FILTERS.has(r.status)) c[r.status] = (c[r.status] ?? 0) + 1;
       if (r.day?.status && DAY_FILTERS.has(r.day.status)) c[r.day.status] = (c[r.day.status] ?? 0) + 1;
@@ -128,6 +131,7 @@ export function MembersTable({
       if (filter === "LEFT") return !!r.left_at;
       if (r.left_at) return false; // members who left are only listed under "Đã rời crew"
       if (filter === "ALL") return true;
+      if (filter === "WATCHED") return r.watched;
       if (filter === "NO_DATA") return r.no_new_data || !r.status;
       if (DAY_FILTERS.has(filter)) return r.day?.status === filter;
       return r.status === filter;
@@ -153,6 +157,8 @@ export function MembersTable({
       }
     };
     return filtered.sort((a, b) => {
+      // followed members always come first, whatever the chosen sort
+      if (a.watched !== b.watched) return a.watched ? -1 : 1;
       const va = val(a);
       const vb = val(b);
       return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
@@ -183,7 +189,7 @@ export function MembersTable({
                 filter === f ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
               )}
             >
-              {f === "ALL" ? "Trong crew" : f === "NO_DATA" ? "Chưa có dữ liệu mới" : f === "LEFT" ? "Đã rời crew" : f} ({counts[f] ?? 0})
+              {f === "ALL" ? "Trong crew" : f === "WATCHED" ? "⭐ Theo dõi" : f === "NO_DATA" ? "Chưa có dữ liệu mới" : f === "LEFT" ? "Đã rời crew" : f} ({counts[f] ?? 0})
             </button>
           ))}
         </div>
@@ -234,8 +240,10 @@ export function MembersTable({
               {list.map((r) => {
                 const v = view(r);
                 return (
-                <tr key={r.id} className="border-t hover:bg-muted/20">
+                <tr key={r.id} className={cn("border-t hover:bg-muted/20", r.watched && "bg-amber-400/5")}>
                   <td className="px-4 py-2.5">
+                    <div className="flex items-start gap-1.5">
+                    <WatchButton memberId={r.id} watched={r.watched} compact />
                     <Link href={`/members/${encodeURIComponent(r.username)}`} className="group block">
                       <div className="flex items-center gap-1.5 font-mono text-xs font-medium text-primary group-hover:underline">
                         {r.username}
@@ -245,6 +253,7 @@ export function MembersTable({
                       {r.display_name && <div className="text-xs text-muted-foreground">{r.display_name}</div>}
                       {r.left_at && <div className="text-[11px] text-warning">Đã rời crew {timeAgo(r.left_at)}</div>}
                     </Link>
+                    </div>
                   </td>
                   <td className="px-4 py-2.5 text-xs">{r.role ?? "—"}</td>
                   <td className="px-4 py-2.5 text-right tabular">{fmtNum(r.level)}</td>

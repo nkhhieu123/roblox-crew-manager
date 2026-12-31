@@ -21,6 +21,21 @@ export async function setExempt(memberId: string, exempt: boolean, reason: strin
   return { ok: true as const };
 }
 
+/** Follow a member closely: followed members are listed first in Members. */
+export async function setWatched(memberId: string, watched: boolean) {
+  const manager = await requireManager();
+  const { data: m } = await db().from("members").select("username").eq("id", memberId).single();
+  if (!m) return { ok: false as const, error: "Không tìm thấy thành viên" };
+  const { error } = await db()
+    .from("members")
+    .update({ watched, watched_at: watched ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+    .eq("id", memberId);
+  if (error) return { ok: false as const, error: error.message };
+  await audit(manager, watched ? "member.watch" : "member.unwatch", "member", memberId, { username: m.username });
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
 export async function setLeft(memberId: string, left: boolean) {
   const manager = await requireManager();
   const { data: m } = await db().from("members").select("username").eq("id", memberId).single();

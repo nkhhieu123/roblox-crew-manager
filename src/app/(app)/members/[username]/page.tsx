@@ -13,6 +13,7 @@ import { fmtDate, fmtDateTime, fmtHours, fmtNum } from "@/lib/format";
 import type { ResultRow } from "@/lib/server/evaluation";
 import { MemberHistoryChart } from "./history-chart";
 import { MemberProfileActions } from "./profile-actions";
+import { WatchButton } from "../watch-button";
 
 interface EntryWithSnap {
   id: string;
@@ -43,6 +44,7 @@ export default async function MemberDetail({ params }: { params: Promise<{ usern
     first_seen_at: string | null;
     last_snapshot_at: string | null;
     left_at: string | null;
+    watched: boolean | null;
   } | null;
   if (!member) notFound();
 
@@ -140,6 +142,7 @@ export default async function MemberDetail({ params }: { params: Promise<{ usern
       </Link>
       <PageHeader
         title={member.username}
+        actions={<WatchButton memberId={member.id} watched={!!member.watched} />}
         description={
           <span className="flex flex-wrap items-center gap-2">
             {member.display_name && <span>{member.display_name}</span>}

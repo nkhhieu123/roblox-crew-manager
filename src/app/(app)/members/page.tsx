@@ -33,11 +33,12 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       last_seen_text: string | null;
       last_snapshot_at: string | null;
       left_at: string | null;
+      watched: boolean | null;
     }>(
       (a, b) =>
         db()
           .from("members")
-          .select("id, username, display_name, level, role, exempt, notes, last_seen_text, last_snapshot_at, left_at")
+          .select("id, username, display_name, level, role, exempt, notes, last_seen_text, last_snapshot_at, left_at, watched")
           .order("username")
           .range(a, b),
       "Load members",
@@ -188,6 +189,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       last_seen_text: m.last_seen_text,
       last_snapshot_at: m.last_snapshot_at,
       left_at: m.left_at,
+      watched: !!m.watched,
       status: r?.status ?? null,
       km_gain: r?.km_gain === null || r?.km_gain === undefined ? null : Number(r.km_gain),
       km_exact: r?.km_gain_exact ?? null,
